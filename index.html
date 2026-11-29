@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ff7a1a">
+<meta name="robots" content="noindex">
+<title>Lista della spesa</title>
+<!-- Pagina vuota: la lista arriva tutta nel link, dopo il # (non viene mai mandata al sito).
+     Le spunte restano salvate sul telefono. Lo schermo resta acceso finché la pagina è aperta. -->
+<style>
+:root{--ar:#ff7a1a;--ar-scuro:#e5560b;--ar-chiaro:#ffc27a;--sfondo:#fff7ef;--carta:#fff;--testo:#2b1b10;--tenue:#8a6a52;--linea:#f3dfcb;--fatto:#b9a493}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--sfondo);color:var(--testo);font:17px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:linear-gradient(135deg,var(--ar),var(--ar-scuro));color:#fff;padding:14px 16px 12px;padding-top:max(14px,env(safe-area-inset-top));box-shadow:0 2px 10px rgba(229,86,11,.3)}
+h1{margin:0;font-size:20px;font-weight:700}
+.sotto{font-size:14px;opacity:.92;margin-top:2px}
+.barra{height:8px;border-radius:8px;background:rgba(255,255,255,.3);margin-top:10px;overflow:hidden}
+.barra i{display:block;height:100%;width:0;background:#fff;border-radius:8px;transition:width .25s}
+.stato{display:flex;justify-content:space-between;align-items:center;font-size:14px;margin-top:6px;gap:8px}
+.schermo{font-size:12.5px;background:rgba(255,255,255,.2);border-radius:20px;padding:2px 9px;white-space:nowrap}
+main{padding:12px 16px 110px;max-width:640px;margin:0 auto}
+.rep{background:var(--carta);border-radius:16px;margin:0 0 14px;box-shadow:0 1px 4px rgba(120,60,10,.08);overflow:hidden}
+.rep h2{margin:0;padding:11px 14px;font-size:15px;color:var(--ar-scuro);background:#fff1e3;display:flex;justify-content:space-between;align-items:center}
+.rep h2 span{font-weight:500;color:var(--tenue);font-size:13px}
+.voce{display:flex;align-items:center;gap:12px;padding:13px 14px;border-top:1px solid var(--linea);cursor:pointer;user-select:none;min-height:60px}
+.voce:first-of-type{border-top:0}
+.box{flex:none;width:28px;height:28px;border:2.5px solid var(--ar);border-radius:8px;display:grid;place-items:center;transition:background .15s}
+.box svg{width:18px;height:18px;opacity:0}
+.nome{flex:1;min-width:0}
+.nome b{font-weight:600}
+.q{display:block;font-size:14px;color:var(--tenue)}
+.prezzo{font-size:14px;color:var(--tenue);white-space:nowrap}
+.off{display:inline-block;background:var(--ar);color:#fff;border-radius:6px;font-size:11px;font-weight:700;padding:1px 6px;margin-left:6px;vertical-align:2px}
+.voce.si .box{background:var(--ar)}
+.voce.si .box svg{opacity:1}
+.voce.si .nome b,.voce.si .q,.voce.si .prezzo{color:var(--fatto);text-decoration:line-through}
+.nascondi .voce.si{display:none}
+.nascondi .rep.finito{display:none}
+.nota{background:#fff1e3;border-left:4px solid var(--ar);border-radius:10px;padding:10px 12px;font-size:15px;margin:0 0 14px}
+.piede{position:fixed;left:0;right:0;bottom:0;background:var(--carta);border-top:1px solid var(--linea);padding:10px 16px;padding-bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center;z-index:5}
+.piede[hidden]{display:none}
+button{font:inherit;font-size:15px;border-radius:12px;padding:11px 14px;border:2px solid var(--ar);background:#fff;color:var(--ar-scuro);font-weight:600;cursor:pointer;flex:1;max-width:300px}
+button.pieno{background:var(--ar);color:#fff}
+.totale{text-align:right;font-weight:700;font-size:17px;margin:4px 2px 18px}
+.vuoto{text-align:center;padding:60px 20px;color:var(--tenue)}
+.vuoto b{display:block;font-size:20px;color:var(--ar-scuro);margin-bottom:8px}
+.fine{display:none;text-align:center;font-size:18px;font-weight:700;color:var(--ar-scuro);padding:16px}
+.tutto .fine{display:block}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="titolo">Lista della spesa</h1>
+  <div class="sotto" id="sotto">Esselunga</div>
+  <div class="barra"><i id="barra"></i></div>
+  <div class="stato"><span id="conta"></span><span class="schermo" id="schermo">Schermo: …</span></div>
+</header>
+<main id="lista"></main>
+<div class="piede" id="piede" hidden>
+  <button id="b-nascondi">Nascondi presi</button>
+  <button id="b-azzera">Togli le spunte</button>
+</div>
+<script>
+'use strict';
+const V = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const euro = n => n.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
+const $ = s => document.querySelector(s);
+const leggi = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* niente */ } };
+
+async function apri() {
+  const h = location.hash.slice(1);
+  if (!h.startsWith('1.')) throw new Error('vuoto');
+  const b64 = h.slice(2).replace(/-/g, '+').replace(/_/g, '/');
+  const bytes = Uint8Array.from(atob(b64 + '==='.slice((b64.length + 3) % 4)), c => c.charCodeAt(0));
+  const testo = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+  return JSON.parse(testo);
+}
+
+function disegna(L) {
+  const chiave = 'spunte-' + L.d;
+  const spunte = leggi(chiave) || {};
+  document.title = 'Spesa ' + L.g;
+  $('#titolo').textContent = 'Spesa di domenica ' + L.g;
+  $('#sotto').textContent = 'Esselunga Albenga · menu fino a sabato ' + L.a;
+  let html = L.f.map(t => `<div class="nota">🍞 <b>Da fare oggi:</b> ${esc(t)}</div>`).join('');
+  L.r.forEach(([rep, voci], ri) => {
+    const sub = voci.reduce((a, v) => a + v[2], 0);
+    html += `<section class="rep"><h2>${esc(rep)} <span>${euro(sub)}</span></h2>` + voci.map(([nome, q, p, off], vi) => {
+      const k = ri + '.' + vi;
+      return `<div class="voce${spunte[k] ? ' si' : ''}" data-k="${k}" role="checkbox" aria-checked="${!!spunte[k]}" tabindex="0">
+        <span class="box">${V}</span><span class="nome"><b>${esc(nome)}</b>${off ? '<span class="off">OFFERTA</span>' : ''}<span class="q">${esc(q)}</span></span>
+        <span class="prezzo">${euro(p)}</span></div>`;
+    }).join('') + '</section>';
+  });
+  html += `<div class="totale">Totale previsto: ${euro(L.t)}</div>`;
+  if (L.b.length) html += `<section class="rep"><h2>Controlla in dispensa</h2>` + L.b.map((nome, i) => {
+    const k = 'b.' + i;
+    return `<div class="voce${spunte[k] ? ' si' : ''}" data-k="${k}" role="checkbox" aria-checked="${!!spunte[k]}" tabindex="0"><span class="box">${V}</span><span class="nome"><b>${esc(nome)}</b><span class="q">se manca, prendilo</span></span></div>`;
+  }).join('') + '</section>';
+  html += '<div class="fine">🎉 Hai preso tutto!</div>';
+  const lista = $('#lista');
+  lista.innerHTML = html;
+  $('#piede').hidden = false;
+
+  const aggiorna = () => {
+    const tutte = [...lista.querySelectorAll('.voce')], fatte = tutte.filter(v => v.classList.contains('si')).length;
+    $('#conta').textContent = fatte + ' di ' + tutte.length + ' nel carrello';
+    $('#barra').style.width = (tutte.length ? fatte / tutte.length * 100 : 0) + '%';
+    lista.querySelectorAll('.rep').forEach(r => r.classList.toggle('finito', !r.querySelector('.voce:not(.si)')));
+    document.body.classList.toggle('tutto', tutte.length > 0 && fatte === tutte.length);
+  };
+  const tocca = el => {
+    const si = el.classList.toggle('si');
+    el.setAttribute('aria-checked', si);
+    if (si) spunte[el.dataset.k] = 1; else delete spunte[el.dataset.k];
+    scrivi(chiave, spunte);
+    if (navigator.vibrate) navigator.vibrate(15);
+    aggiorna();
+  };
+  lista.addEventListener('click', e => { const el = e.target.closest('.voce'); if (el) tocca(el); });
+  lista.addEventListener('keydown', e => { const el = e.target.closest('.voce'); if (el && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); tocca(el); } });
+
+  let nascondi = !!leggi('nascondi');
+  const bn = $('#b-nascondi');
+  const mostraNascondi = () => { lista.classList.toggle('nascondi', nascondi); bn.textContent = nascondi ? 'Mostra presi' : 'Nascondi presi'; bn.classList.toggle('pieno', nascondi); };
+  bn.onclick = () => { nascondi = !nascondi; scrivi('nascondi', nascondi); mostraNascondi(); };
+  mostraNascondi();
+  $('#b-azzera').onclick = () => {
+    if (!confirm('Togliere tutte le spunte?')) return;
+    for (const k in spunte) delete spunte[k];
+    scrivi(chiave, spunte);
+    lista.querySelectorAll('.voce.si').forEach(v => { v.classList.remove('si'); v.setAttribute('aria-checked', false); });
+    aggiorna();
+  };
+  aggiorna();
+}
+
+// Schermo sempre acceso finché la lista è aperta (si riattiva quando si torna sulla pagina)
+let blocco = null;
+async function schermoAcceso() {
+  const s = $('#schermo');
+  if (!('wakeLock' in navigator)) { s.textContent = 'Schermo: si spegne da solo'; return; }
+  try {
+    if (document.visibilityState !== 'visible') return;
+    blocco = await navigator.wakeLock.request('screen');
+    s.textContent = '☀️ Schermo sempre acceso';
+    blocco.addEventListener('release', () => { s.textContent = 'Schermo: …'; });
+  } catch (e) { s.textContent = 'Tocca per tenere acceso'; }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') schermoAcceso(); });
+document.addEventListener('click', () => { if (!blocco || blocco.released) schermoAcceso(); });
+
+apri().then(disegna).catch(() => {
+  $('#lista').innerHTML = '<div class="vuoto"><b>Nessuna lista</b>Apri il link della spesa che arriva sul telefono la domenica mattina.</div>';
+  $('#conta').textContent = '';
+});
+schermoAcceso();
+</script>
+</body>
+</html>
