@@ -35,7 +35,18 @@ main{padding:12px 16px 110px;max-width:640px;margin:0 auto}
 .voce.si .box{background:var(--ar)}
 .voce.si .box svg{opacity:1}
 .voce.si .nome b,.voce.si .q,.voce.si .prezzo{color:var(--fatto);text-decoration:line-through}
-.nascondi .voce.si{display:none}
+.dx{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.casa-btn{flex:none;font-size:13px;font-weight:600;padding:5px 9px;border-radius:9px;border:1.5px solid var(--ar-chiaro);background:#fff;color:var(--ar-scuro);max-width:none;white-space:nowrap}
+.voce.si .casa-btn{display:none}
+.voce.casa{background:#f6f1ec}
+.voce.casa .box{border-color:#cdbcae;background:#fff}
+.voce.casa .box svg{opacity:0}
+.voce.casa .nome b,.voce.casa .prezzo{color:var(--fatto);text-decoration:line-through}
+.voce.casa .q{color:var(--fatto)}
+.voce.casa .q::before{content:"🏠 già in casa · "}
+.voce.casa .casa-btn{border-color:#cdbcae;color:var(--tenue)}
+.totale small{display:block;font-weight:500;font-size:13px;color:var(--tenue)}
+.nascondi .voce.si,.nascondi .voce.casa{display:none}
 .nascondi .rep.finito{display:none}
 .nota{background:#fff1e3;border-left:4px solid var(--ar);border-radius:10px;padding:10px 12px;font-size:15px;margin:0 0 14px}
 .piede{position:fixed;left:0;right:0;bottom:0;background:var(--carta);border-top:1px solid var(--linea);padding:10px 16px;padding-bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center;z-index:5}
@@ -87,40 +98,53 @@ function disegna(L) {
   $('#sotto').textContent = 'Esselunga Albenga · menu fino a sabato ' + L.a;
   let html = L.f.map(t => `<div class="nota">🍞 <b>Da fare oggi:</b> ${esc(t)}</div>`).join('');
   L.r.forEach(([rep, voci], ri) => {
-    const sub = voci.reduce((a, v) => a + v[2], 0);
-    html += `<section class="rep"><h2>${esc(rep)} <span>${euro(sub)}</span></h2>` + voci.map(([nome, q, p, off], vi) => {
-      const k = ri + '.' + vi;
-      return `<div class="voce${spunte[k] ? ' si' : ''}" data-k="${k}" role="checkbox" aria-checked="${!!spunte[k]}" tabindex="0">
+    html += `<section class="rep"><h2>${esc(rep)} <span class="sub"></span></h2>` + voci.map(([nome, q, p, off], vi) => {
+      const k = ri + '.' + vi, st = spunte[k];
+      return `<div class="voce${st === 1 ? ' si' : st === 2 ? ' casa' : ''}" data-k="${k}" data-p="${p}" role="checkbox" aria-checked="${st === 1}" tabindex="0">
         <span class="box">${V}</span><span class="nome"><b>${esc(nome)}</b>${off ? '<span class="off">OFFERTA</span>' : ''}<span class="q">${esc(q)}</span></span>
-        <span class="prezzo">${euro(p)}</span></div>`;
+        <span class="dx"><span class="prezzo">${euro(p)}</span><button class="casa-btn" type="button">${st === 2 ? 'Rimetti' : 'Ce l’ho'}</button></span></div>`;
     }).join('') + '</section>';
   });
-  html += `<div class="totale">Totale previsto: ${euro(L.t)}</div>`;
+  html += `<div class="totale" id="totale"></div>`;
   if (L.b.length) html += `<section class="rep"><h2>Controlla in dispensa</h2>` + L.b.map((nome, i) => {
     const k = 'b.' + i;
-    return `<div class="voce${spunte[k] ? ' si' : ''}" data-k="${k}" role="checkbox" aria-checked="${!!spunte[k]}" tabindex="0"><span class="box">${V}</span><span class="nome"><b>${esc(nome)}</b><span class="q">se manca, prendilo</span></span></div>`;
+    return `<div class="voce${spunte[k] === 1 ? ' si' : ''}" data-k="${k}" role="checkbox" aria-checked="${!!spunte[k]}" tabindex="0"><span class="box">${V}</span><span class="nome"><b>${esc(nome)}</b><span class="q">se manca, prendilo</span></span></div>`;
   }).join('') + '</section>';
   html += '<div class="fine">🎉 Hai preso tutto!</div>';
   const lista = $('#lista');
   lista.innerHTML = html;
   $('#piede').hidden = false;
 
+  // I prodotti "già in casa" escono dal conteggio e dal totale
   const aggiorna = () => {
-    const tutte = [...lista.querySelectorAll('.voce')], fatte = tutte.filter(v => v.classList.contains('si')).length;
+    const tutte = [...lista.querySelectorAll('.voce:not(.casa)')], fatte = tutte.filter(v => v.classList.contains('si')).length;
     $('#conta').textContent = fatte + ' di ' + tutte.length + ' nel carrello';
     $('#barra').style.width = (tutte.length ? fatte / tutte.length * 100 : 0) + '%';
-    lista.querySelectorAll('.rep').forEach(r => r.classList.toggle('finito', !r.querySelector('.voce:not(.si)')));
+    let tot = 0, casa = 0, nCasa = 0;
+    lista.querySelectorAll('.rep').forEach(r => {
+      r.classList.toggle('finito', !r.querySelector('.voce:not(.si):not(.casa)'));
+      let sub = 0;
+      r.querySelectorAll('.voce[data-p]').forEach(v => { const p = +v.dataset.p; if (v.classList.contains('casa')) { casa += p; nCasa++; } else sub += p; });
+      tot += sub;
+      const s = r.querySelector('.sub'); if (s) s.textContent = euro(sub);
+    });
+    $('#totale').innerHTML = 'Da spendere: ' + euro(tot) + (nCasa ? `<small>${nCasa === 1 ? 'Tolto 1 prodotto' : 'Tolti ' + nCasa + ' prodotti'} già in casa: risparmi ${euro(casa)}</small>` : '');
     document.body.classList.toggle('tutto', tutte.length > 0 && fatte === tutte.length);
   };
-  const tocca = el => {
-    const si = el.classList.toggle('si');
-    el.setAttribute('aria-checked', si);
-    if (si) spunte[el.dataset.k] = 1; else delete spunte[el.dataset.k];
+  const metti = (el, st) => {
+    el.classList.toggle('si', st === 1); el.classList.toggle('casa', st === 2);
+    el.setAttribute('aria-checked', st === 1);
+    const b = el.querySelector('.casa-btn'); if (b) b.textContent = st === 2 ? 'Rimetti' : 'Ce l’ho';
+    if (st) spunte[el.dataset.k] = st; else delete spunte[el.dataset.k];
     scrivi(chiave, spunte);
     if (navigator.vibrate) navigator.vibrate(15);
     aggiorna();
   };
-  lista.addEventListener('click', e => { const el = e.target.closest('.voce'); if (el) tocca(el); });
+  const tocca = el => metti(el, el.classList.contains('si') || el.classList.contains('casa') ? 0 : 1);
+  lista.addEventListener('click', e => {
+    const el = e.target.closest('.voce'); if (!el) return;
+    if (e.target.closest('.casa-btn')) metti(el, el.classList.contains('casa') ? 0 : 2); else tocca(el);
+  });
   lista.addEventListener('keydown', e => { const el = e.target.closest('.voce'); if (el && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); tocca(el); } });
 
   let nascondi = !!leggi('nascondi');
@@ -130,10 +154,7 @@ function disegna(L) {
   mostraNascondi();
   $('#b-azzera').onclick = () => {
     if (!confirm('Togliere tutte le spunte?')) return;
-    for (const k in spunte) delete spunte[k];
-    scrivi(chiave, spunte);
-    lista.querySelectorAll('.voce.si').forEach(v => { v.classList.remove('si'); v.setAttribute('aria-checked', false); });
-    aggiorna();
+    lista.querySelectorAll('.voce.si,.voce.casa').forEach(v => metti(v, 0));
   };
   aggiorna();
 }
