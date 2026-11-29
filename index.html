@@ -93,22 +93,30 @@ async function apri() {
 function disegna(L) {
   const chiave = 'spunte-' + L.d;
   const spunte = leggi(chiave) || {};
+  // Le spunte sono legate al nome del prodotto (così restano giuste se la lista viene aggiornata).
+  // Le prime versioni usavano la posizione ("reparto.voce"): si convertono una volta sola.
+  for (const k of Object.keys(spunte)) {
+    let m = /^(\d+)\.(\d+)$/.exec(k), nome = null;
+    if (m && L.r[m[1]] && L.r[m[1]][1][m[2]]) nome = L.r[m[1]][1][m[2]][0];
+    else if ((m = /^b\.(\d+)$/.exec(k)) && L.b[m[1]] != null) nome = 'b.' + L.b[m[1]];
+    if (nome) { spunte[nome] = spunte[k]; delete spunte[k]; }
+  }
   document.title = 'Spesa ' + L.g;
   $('#titolo').textContent = 'Spesa di domenica ' + L.g;
   $('#sotto').textContent = 'Esselunga Albenga · menu fino a sabato ' + L.a;
   let html = L.f.map(t => `<div class="nota">🍞 <b>Da fare oggi:</b> ${esc(t)}</div>`).join('');
   L.r.forEach(([rep, voci], ri) => {
     html += `<section class="rep"><h2>${esc(rep)} <span class="sub"></span></h2>` + voci.map(([nome, q, p, off], vi) => {
-      const k = ri + '.' + vi, st = spunte[k];
-      return `<div class="voce${st === 1 ? ' si' : st === 2 ? ' casa' : ''}" data-k="${k}" data-p="${p}" role="checkbox" aria-checked="${st === 1}" tabindex="0">
+      const k = nome, st = spunte[k];
+      return `<div class="voce${st === 1 ? ' si' : st === 2 ? ' casa' : ''}" data-k="${esc(k)}" data-p="${p}" role="checkbox" aria-checked="${st === 1}" tabindex="0">
         <span class="box">${V}</span><span class="nome"><b>${esc(nome)}</b>${off ? '<span class="off">OFFERTA</span>' : ''}<span class="q">${esc(q)}</span></span>
         <span class="dx"><span class="prezzo">${euro(p)}</span><button class="casa-btn" type="button">${st === 2 ? 'Rimetti' : 'Ce l’ho'}</button></span></div>`;
     }).join('') + '</section>';
   });
   html += `<div class="totale" id="totale"></div>`;
   if (L.b.length) html += `<section class="rep"><h2>Controlla in dispensa</h2>` + L.b.map((nome, i) => {
-    const k = 'b.' + i;
-    return `<div class="voce${spunte[k] === 1 ? ' si' : ''}" data-k="${k}" role="checkbox" aria-checked="${!!spunte[k]}" tabindex="0"><span class="box">${V}</span><span class="nome"><b>${esc(nome)}</b><span class="q">se manca, prendilo</span></span></div>`;
+    const k = 'b.' + nome;
+    return `<div class="voce${spunte[k] === 1 ? ' si' : ''}" data-k="${esc(k)}" role="checkbox" aria-checked="${!!spunte[k]}" tabindex="0"><span class="box">${V}</span><span class="nome"><b>${esc(nome)}</b><span class="q">se manca, prendilo</span></span></div>`;
   }).join('') + '</section>';
   html += '<div class="fine">🎉 Hai preso tutto!</div>';
   const lista = $('#lista');
