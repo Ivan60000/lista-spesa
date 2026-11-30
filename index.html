@@ -31,6 +31,8 @@ main{padding:12px 16px 110px;max-width:640px;margin:0 auto}
 .nome b{font-weight:600}
 .q{display:block;font-size:14px;color:var(--tenue)}
 .prezzo{font-size:14px;color:var(--tenue);white-space:nowrap}
+.off.forse{background:#fff1dc;color:#a8430a;border:1px solid #ffc27a}
+.q.avv{color:#a8430a;font-size:13px;margin-top:2px}
 .off{display:inline-block;background:var(--ar);color:#fff;border-radius:6px;font-size:11px;font-weight:700;padding:1px 6px;margin-left:6px;vertical-align:2px}
 .voce.si .box{background:var(--ar)}
 .voce.si .box svg{opacity:1}
@@ -106,10 +108,10 @@ function disegna(L) {
   $('#sotto').textContent = 'Esselunga Albenga · menu fino a sabato ' + L.a;
   let html = L.f.map(t => `<div class="nota">🍞 <b>Da fare oggi:</b> ${esc(t)}</div>`).join('');
   L.r.forEach(([rep, voci], ri) => {
-    html += `<section class="rep"><h2>${esc(rep)} <span class="sub"></span></h2>` + voci.map(([nome, q, p, off], vi) => {
+    html += `<section class="rep"><h2>${esc(rep)} <span class="sub"></span></h2>` + voci.map(([nome, q, p, off, cs, nota], vi) => {
       const k = nome, st = spunte[k];
       return `<div class="voce${st === 1 ? ' si' : st === 2 ? ' casa' : ''}" data-k="${esc(k)}" data-p="${p}" role="checkbox" aria-checked="${st === 1}" tabindex="0">
-        <span class="box">${V}</span><span class="nome"><b>${esc(nome)}</b>${off ? '<span class="off">OFFERTA</span>' : ''}<span class="q">${esc(q)}</span></span>
+        <span class="box">${V}</span><span class="nome"><b>${esc(nome)}</b>${off ? '<span class="off">OFFERTA</span>' : ''}${cs === 1 || cs === 2 ? `<span class="off forse">${cs === 2 ? 'IN CASA' : 'IN CASA?'}</span>` : cs === 3 ? '<span class="off">AGGIUNTO</span>' : ''}<span class="q">${esc(q)}</span>${nota ? `<span class="q avv">${esc(nota)}${cs === 1 || cs === 2 ? ' Se c’è tocca «Ce l’ho».' : ''}</span>` : ''}</span>
         <span class="dx"><span class="prezzo">${euro(p)}</span><button class="casa-btn" type="button">${st === 2 ? 'Rimetti' : 'Ce l’ho'}</button></span></div>`;
     }).join('') + '</section>';
   });
